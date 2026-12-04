@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\ListingResource;
 use App\Models\FeatureRequest;
 use App\Models\Listing;
 use App\Models\Profile;
@@ -22,7 +23,8 @@ class AdminController extends Controller
 
     public function listings(Request $request)
     {
-        return response()->json(['data' => Listing::latest()->paginate(min((int) $request->integer('per_page', 100), 100))]);
+        return ListingResource::collection(Listing::with('userByHostId.profileById')
+            ->latest()->paginate(min((int) $request->integer('per_page', 100), 100)));
     }
 
     public function updateListingStatus(Request $request, Listing $listing)
@@ -57,7 +59,8 @@ class AdminController extends Controller
 
     public function hostListings(Request $request)
     {
-        return response()->json(['data' => Listing::where('host_id', $request->user()->id)->latest()->paginate(100)]);
+        return ListingResource::collection(Listing::with('userByHostId.profileById')
+            ->where('host_id', $request->user()->id)->latest()->paginate(100));
     }
 
     public function hostCompetitions(Request $request)
@@ -93,8 +96,14 @@ class AdminController extends Controller
         if ($request->filled('search')) $query->where('display_name', 'like', '%'.$request->string('search')->toString().'%');
         $profiles = $query->latest()->paginate(min((int) $request->integer('per_page', 30), 100));
         $phones = UserContact::whereIn('user_id', collect($profiles->items())->pluck('id'))->pluck('phone', 'user_id');
-        $rows = collect($profiles->items())->map(fn ($p) => [...$p->toArray(), 'email' => $p->userById?->email, 'phone' => $phones[$p->id] ?? null,
-            'roles' => $p->userById?->userRoleByUserId()->pluck('role')->all() ?? []]);
+        $rows = collect($profiles->items())->map(function ($profile) use ($phones): array {
+            $roles = $profile->userById?->userRoleByUserId()->pluck('role')
+                ->map(fn (string $role) => \App\Models\UserRole::forApi($role)) ?? collect();
+            if ($profile->userById?->is_super_admin && !$roles->contains('admin')) $roles->push('admin');
+
+            return [...$profile->toArray(), 'email' => $profile->userById?->email, 'phone' => $phones[$profile->id] ?? null,
+                'roles' => $roles->all()];
+        });
         return response()->json(['data' => $rows, 'meta' => ['current_page' => $profiles->currentPage(), 'last_page' => $profiles->lastPage(), 'total' => $profiles->total()]]);
     }
 
@@ -108,10 +117,31 @@ class AdminController extends Controller
         return response()->json(['data' => $profile->refresh()]);
     }
 
+    public function updateRoles(Request $request, User $user)
+    {
+        $data = $request->validate([
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => ['required', 'string', 'distinct', \Illuminate\Validation\Rule::in(['traveler', 'host', 'admin'])],
+        ]);
+        $roles = collect($data['roles'])->map(fn (string $role) => \App\Models\UserRole::forAccountType($role))->unique()->values();
+        abort_if($user->id === $request->user()->id && !$roles->contains('admin') && !$request->user()->is_super_admin,
+            422, 'You cannot remove your own admin access.');
+        abort_if($user->is_super_admin && !$request->user()->is_super_admin, 403, 'Only a super admin can change a super admin account.');
+        $accountType = $roles->contains('admin') ? 'admin' : ($roles->contains('host') ? 'host' : 'traveler');
+
+        DB::transaction(function () use ($user, $roles, $accountType): void {
+            $user->userRoleByUserId()->delete();
+            foreach ($roles as $role) $user->userRoleByUserId()->create(['role' => $role]);
+            Profile::updateOrCreate(['id' => $user->id], ['account_type' => $accountType, 'role_selected' => true]);
+        });
+
+        return response()->json(['data' => ['user_id' => $user->id, 'roles' => $roles->map(fn (string $role) => \App\Models\UserRole::forApi($role)), 'account_type' => $accountType]]);
+    }
+
     public function featureRequests(Request $request)
     {
         $query = FeatureRequest::with('listingByListingId')->latest();
-        if ($request->user()->userRoleByUserId()->where('role', 'host')->exists() && !$request->user()->userRoleByUserId()->where('role', 'admin')->exists()) $query->where('host_id', $request->user()->id);
+        if ($request->user()->hasRole('host') && !$request->user()->hasRole('admin')) $query->where('host_id', $request->user()->id);
         return response()->json(['data' => $query->paginate(min((int) $request->integer('per_page', 50), 100))]);
     }
 
@@ -157,7 +187,7 @@ class AdminController extends Controller
 
     public function featurePaymentStatus(Request $request, FeatureRequest $featureRequest)
     {
-        abort_unless($featureRequest->host_id === $request->user()->id || $request->user()->userRoleByUserId()->where('role', 'admin')->exists(), 403);
+        abort_unless($featureRequest->host_id === $request->user()->id || $request->user()->hasRole('admin'), 403);
         $payment = \App\Models\Payment::where('feature_request_id', $featureRequest->id)->latest()->first();
         return response()->json(['data' => ['request_status' => $featureRequest->status, 'payment_status' => $featureRequest->payment_status,
             'attempt_status' => $payment?->status ?? 'unpaid', 'attempt_expires_at' => $payment?->expires_at,
@@ -196,7 +226,7 @@ class AdminController extends Controller
     {
         $query = VolunteerRequest::query()->latest();
         // This route is public; anonymous visitors should only see approved volunteers.
-        if (!$request->user() || $request->user()->userRoleByUserId()->where('role', 'admin')->doesntExist()) $query->where('status', 'approved');
+        if (!$request->user() || !$request->user()->hasRole('admin')) $query->where('status', 'approved');
         return response()->json(['data' => $query->paginate(min((int) $request->integer('per_page', 30), 100))]);
     }
 
@@ -244,7 +274,7 @@ class AdminController extends Controller
 
     public function updateServiceRequest(Request $request, \App\Models\VolunteerServiceRequest $serviceRequest)
     {
-        abort_unless($serviceRequest->volunteer_user_id === $request->user()->id || $request->user()->userRoleByUserId()->where('role', 'admin')->exists(), 403);
+        abort_unless($serviceRequest->volunteer_user_id === $request->user()->id || $request->user()->hasRole('admin'), 403);
         $serviceRequest->update($request->validate(['status' => ['required', 'in:pending,approved,rejected,completed,cancelled']]));
         return response()->json(['data' => $serviceRequest->refresh()]);
     }

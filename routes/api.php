@@ -25,9 +25,9 @@ Route::prefix('v1')->group(function (): void {
         });
     });
 
-    Route::get('stats', [AdminController::class, 'stats']);
     Route::get('profiles', [AdminController::class, 'publicProfiles']);
     Route::get('profiles/{profile}', [AdminController::class, 'publicProfiles']);
+    Route::get('stats', [AdminController::class, 'stats']);
     Route::get('listings', [CatalogController::class, 'listings']);
     Route::get('listings/featured', [CatalogController::class, 'featured']);
     Route::get('listings/{listing}', [CatalogController::class, 'listing']);
@@ -101,6 +101,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('host-verifications', [AdminController::class, 'hostVerifications']);
             Route::patch('host-verifications/{verification}', [AdminController::class, 'updateHostVerification']);
             Route::patch('users/{user}/block', [AdminController::class, 'block']);
+            Route::patch('users/{user}/roles', [AdminController::class, 'updateRoles']);
             Route::get('feature-requests', [AdminController::class, 'featureRequests']);
             Route::patch('feature-requests/{featureRequest}', [AdminController::class, 'updateFeatureRequest']);
             Route::patch('listings/{listing}/featured', [AdminController::class, 'toggleFeatured']);

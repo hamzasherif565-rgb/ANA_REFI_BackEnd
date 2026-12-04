@@ -63,10 +63,10 @@ Registration/login payload shape:
 
 | Method | Endpoint | Access | Request / behavior |
 | --- | --- | --- | --- |
-| GET | `/stats` | Public | Aggregate counts: travelers, hosts, bookings, approved volunteers, active listings, competitions. |
 | GET | `/profiles?ids=<uuid>,<uuid>` | Public | Returns public profile fields (id, display name, avatar, bio, account type, created date) for the supplied comma-separated IDs. Without IDs, an authenticated caller gets their own profile; an anonymous caller gets an empty array. |
 | GET | `/profiles/{profile}` | Public | Route exists, but the current handler does not use the path parameter; use `/profiles?ids=...` to select profiles. |
-| GET | `/listings` | Public; authenticated users also see their own non-active listings | Filters: `type` (`stay`, `experience`, `product`), `category`, `search` (title/title_en/location), `min_price`, `max_price`, `sort` (`newest`, `price_asc`, `price_desc`), `per_page` (1–100; default 20). `status` is accepted by validation but does not currently filter results. |
+| GET | `/stats` | Public | Aggregate counts: travelers, hosts, bookings, approved volunteers, active listings, competitions. |
+| GET | `/listings` | Public; authenticated users also see their own non-active listings | Filters: `type` (`stay`, `experience`, `product`), `category`, `status` (`active`, `blocked`, `draft`), `search` (title/title_en/location), `min_price`, `max_price`, `sort` (`newest`, `price_asc`, `price_desc`), `per_page` (1–100; default 20). Visibility rules still apply before the requested status filter. |
 | GET | `/listings/featured` | Public | Up to three active featured products. |
 | GET | `/listings/{listing}` | Public | Active listing details; the owning host/admin can also view a non-active listing. |
 | GET | `/hosts/{host}/listings` | Public | Active listings for the host, 20 per page. |
@@ -77,7 +77,7 @@ Registration/login payload shape:
 | POST | `/contact-messages` | Public; 10 requests/minute | JSON: `name` (max 150), `email`, `message` (5–5000 characters). Returns `201`. |
 | GET | `/volunteers` | Public; authenticated admins see all applications | Anonymous users and non-admin users only see approved volunteers. |
 
-Listing collection items contain `id`, `host_id`, `type`, bilingual title/description, category, price, discount, capacity, location, images, dates, `is_featured`, status, timestamps, optional host summary, average rating, and review count.
+Listing collection items contain `id`, `host_id`, `type`, bilingual title/description, category, price, discount, capacity, location, `images` (stored references) and `image_urls` (browser-ready absolute URLs), dates, `is_featured`, status, timestamps, optional host summary, average rating, and review count. Set up the public storage link with `php artisan storage:link` when deploying local public-disk uploads.
 
 ## Listings and competitions (host/admin)
 
@@ -152,6 +152,7 @@ All `/admin/...` routes require an authenticated admin role. The same applies to
 | --- | --- | --- |
 | GET | `/admin/listings` | All listings, paginated (`per_page` default 100, max 100). |
 | GET | `/admin/users` | Profiles with user email, phone, and roles; optional `search` on display name; `per_page` default 30 (max 100). |
+| PATCH | `/admin/users/{user}/roles` | Admin only. Body: `roles` array of `traveler`, `host`, and/or `admin`; updates role rows and the profile account type together. Changes take effect on the next `/auth/user` request or login. |
 | PATCH | `/admin/users/{user}/block` | `{ "is_blocked": true }` or false; cannot block own account. |
 | PATCH | `/admin/listings/{listing}/featured` | `{ "is_featured": true }` or false. Only active products can be featured; maximum three active featured products. |
 | GET | `/admin/volunteers` | All volunteer applications, paginated. |

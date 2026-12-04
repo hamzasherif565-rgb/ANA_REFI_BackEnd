@@ -29,6 +29,12 @@ class User extends Authenticatable
         return 'encrypted_password';
     }
 
+    public function hasRole(string $role): bool
+    {
+        return ($role === 'admin' && $this->is_super_admin)
+            || $this->userRoleByUserId()->where('role', $role)->exists();
+    }
+
     protected function casts(): array
     {
         return array (

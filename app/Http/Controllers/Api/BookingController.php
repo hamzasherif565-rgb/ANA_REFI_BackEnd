@@ -83,7 +83,7 @@ class BookingController extends Controller
     {
         $data = $request->validate(['status' => ['required', Rule::in(['pending', 'confirmed', 'cancelled', 'completed'])], 'notes' => ['sometimes', 'nullable', 'string', 'max:2000']]);
         $userId = $request->user()->id;
-        $isAdmin = $request->user()->is_super_admin || $request->user()->userRoleByUserId()->where('role', 'admin')->exists();
+        $isAdmin = $request->user()->hasRole('admin');
         return DB::transaction(function () use ($booking, $data, $userId, $isAdmin) {
             $locked = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
             $isHost = $locked->host_id === $userId;
@@ -117,7 +117,7 @@ class BookingController extends Controller
 
     public function destroy(Request $request, Booking $booking)
     {
-        $isAdmin = $request->user()->is_super_admin || $request->user()->userRoleByUserId()->where('role', 'admin')->exists();
+        $isAdmin = $request->user()->hasRole('admin');
         abort_unless($isAdmin || $booking->host_id === $request->user()->id, 403);
         abort_if(Payment::where('booking_id', $booking->id)->exists(), 422, 'A booking with a payment attempt must be retained for payment records.');
         $booking->delete();
@@ -137,7 +137,7 @@ class BookingController extends Controller
 
     public function participants(Request $request, Competition $competition)
     {
-        abort_unless($competition->host_id === $request->user()->id || $request->user()->userRoleByUserId()->where('role', 'admin')->exists(), 403);
+        abort_unless($competition->host_id === $request->user()->id || $request->user()->hasRole('admin'), 403);
         return response()->json(['data' => Booking::with('userByUserId')->where('item_type', 'competition')->where('item_id', $competition->id)->latest()->paginate(50)]);
     }
 
@@ -152,7 +152,7 @@ class BookingController extends Controller
 
     private function authorizeBooking(Request $request, Booking $booking): void
     {
-        abort_unless(in_array($request->user()->id, [$booking->user_id, $booking->host_id], true) || $request->user()->userRoleByUserId()->where('role', 'admin')->exists(), 403);
+        abort_unless(in_array($request->user()->id, [$booking->user_id, $booking->host_id], true) || $request->user()->hasRole('admin'), 403);
     }
 
     private function present(Booking $booking): array

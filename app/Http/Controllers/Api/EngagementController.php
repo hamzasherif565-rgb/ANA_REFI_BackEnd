@@ -129,6 +129,6 @@ class EngagementController extends Controller
 
     private function isAdmin(Request $request): bool
     {
-        return $request->user()->is_super_admin || $request->user()->userRoleByUserId()->where('role', 'admin')->exists();
+        return $request->user()->hasRole('admin');
     }
 }

@@ -13,9 +13,10 @@ class PropertyAiReviewController extends Controller
     {
         $expected = (string) config('services.property_ai.callback_secret');
         $provided = (string) $request->header('X-Property-AI-Key');
-        abort_if($expected === '' || $provided === '' || !hash_equals($expected, $provided), 401, 'Invalid property review credentials.');
+        abort_if($expected === '' || $provided === '' || ! hash_equals($expected, $provided), 401, 'Invalid property review credentials.');
 
         $data = $request->validate([
+            'request_id' => ['required', 'uuid'],
             'status' => ['required', 'in:approved,rejected'],
             'report' => ['required', 'array'],
             'report.decision' => ['required', 'in:approved,rejected'],
@@ -33,6 +34,13 @@ class PropertyAiReviewController extends Controller
             'report.issues.*.fix' => ['required', 'string', 'max:2000'],
         ]);
 
+        $headerRequestId = (string) $request->header('X-Property-AI-Request');
+        abort_if(
+            $headerRequestId === '' || ! hash_equals($data['request_id'], $headerRequestId),
+            422,
+            'The callback request ID header must match the payload.'
+        );
+
         abort_unless($listing->type === 'stay', 422, 'AI property review only applies to stays.');
 
         $report = $data['report'];
@@ -49,6 +57,6 @@ class PropertyAiReviewController extends Controller
             ];
         }
 
-        return response()->json(['data' => $verification->applyReport($listing, $status, $report)]);
+        return response()->json(['data' => $verification->applyReport($listing, $status, $report, $data['request_id'])]);
     }
 }

@@ -195,7 +195,8 @@ class AuthController extends Controller
         if ($profile->role_selected && $profile->account_type === 'host') {
             $user->userRoleByUserId()->firstOrCreate(['role' => UserRole::forAccountType('host')]);
         }
-        $roles = $user->userRoleByUserId()->pluck('role')->values();
+        $roles = $user->userRoleByUserId()->pluck('role')->map(fn (string $role) => UserRole::forApi($role));
+        if ($user->is_super_admin && !$roles->contains('admin')) $roles->push('admin');
         $phone = $includePhone ? UserContact::where('user_id', $user->id)->value('phone') : null;
         return ['user' => ['id' => $user->id, 'email' => $user->email], 'profile' => [
             'id' => $profile->id, 'display_name' => $profile->display_name, 'avatar_url' => $profile->avatar_url,

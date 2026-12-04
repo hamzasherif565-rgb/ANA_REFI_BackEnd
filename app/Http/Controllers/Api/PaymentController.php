@@ -53,7 +53,7 @@ class PaymentController extends Controller
 
     public function show(Request $request, Booking $booking): JsonResponse
     {
-        $isAdmin = $request->user()->is_super_admin || $request->user()->userRoleByUserId()->where('role', 'admin')->exists();
+        $isAdmin = $request->user()->hasRole('admin');
         abort_unless($booking->user_id === $request->user()->id || $booking->host_id === $request->user()->id || $isAdmin, 403);
         $payment = Payment::where('booking_id', $booking->id)->latest()->first();
         return response()->json(['data' => [

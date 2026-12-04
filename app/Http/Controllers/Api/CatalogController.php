@@ -30,6 +30,7 @@ class CatalogController extends Controller
         else $query->where('status', 'active');
         $query->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhere('ai_verification_status', 'approved'));
         foreach (['type', 'category'] as $field) if (isset($filters[$field])) $query->where($field, $filters[$field]);
+        if (isset($filters['status'])) $query->where('status', $filters['status']);
         if (isset($filters['min_price'])) $query->where('price', '>=', $filters['min_price']);
         if (isset($filters['max_price'])) $query->where('price', '<=', $filters['max_price']);
         if (!empty($filters['search'])) $query->where(fn ($q) => $q->where('title', 'like', '%'.$filters['search'].'%')->orWhere('title_en', 'like', '%'.$filters['search'].'%')->orWhere('location', 'like', '%'.$filters['search'].'%'));
@@ -209,7 +210,7 @@ class CatalogController extends Controller
 
     private function isAdmin(): bool
     {
-        return auth()->user()?->is_super_admin || auth()->user()?->userRoleByUserId()->where('role', 'admin')->exists();
+        return auth()->user()?->hasRole('admin') ?? false;
     }
 
     private function isVerifiedHost(Request $request): bool

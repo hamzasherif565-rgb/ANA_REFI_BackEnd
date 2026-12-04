@@ -15,7 +15,7 @@ Set these values in the deployment environment (never commit secrets):
 
 Keep and configure the existing workflow; do not create a replacement. Set its Anthropic Header Auth credential (`x-api-key`), and configure a backend Header Auth credential using header `X-Property-AI-Key` and the exact `PROPERTY_AI_CALLBACK_SECRET` value. Apply that backend credential to the webhook authentication and both callback nodes. Set each backend node URL to `https://<backend-host>/api/properties/{{$json.property.property_id}}/review`. Configure SMTP only if host email notifications are desired.
 
-The webhook expects a JSON body with `property_id`, `host_email`, `title`, `description`, `city`, `address`, `price`, `bedrooms`, `bathrooms`, `area_m2`, `property_type`, `amenities`, and an `images` array (at least five publicly reachable images). Laravel keeps stays in draft until the signed callback has a valid report. Rejected/error reports are returned to the owning host and content edits resubmit the listing.
+The webhook expects a JSON body with `property_id`, `request_id` (a UUID), `host_email`, `title`, `description`, `city`, `address`, `price`, `bedrooms`, `bathrooms`, `area_m2`, `property_type`, `amenities`, and an `images` array (at least five publicly reachable images). Configure the existing workflow to echo that exact `request_id` in its callback JSON alongside `status` and `report`. Laravel accepts a callback only while that ID is the listing's current pending request, then consumes the ID so duplicate and delayed callbacks cannot change the decision. Laravel keeps stays in draft until the signed callback has a valid report. Rejected/error reports are returned to the owning host and content edits resubmit the listing.
 
 ## Database
 

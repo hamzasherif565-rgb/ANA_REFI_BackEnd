@@ -30,5 +30,10 @@ class UserRole extends Model
         return $accountType === 'traveler' ? 'user' : $accountType;
     }
 
+    public static function forApi(string $role): string
+    {
+        return $role === 'user' ? 'traveler' : $role;
+    }
+
     public function userByUserId(): BelongsTo { return $this->belongsTo(\App\Models\User::class, 'user_id', 'id'); }
 }
