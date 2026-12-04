@@ -9,6 +9,7 @@ use App\Models\Competition;
 use App\Models\Listing;
 use App\Models\Notification;
 use App\Models\Booking;
+use App\Services\PropertyAiVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -27,6 +28,7 @@ class CatalogController extends Controller
         $query = Listing::query()->with('userByHostId.profileById')->withAvg('reviewByListingId as average_rating', 'rating')->withCount('reviewByListingId as reviews_count');
         if ($request->user()) $query->where(function ($q) use ($request) { $q->where('status', 'active')->orWhere('host_id', $request->user()->id); });
         else $query->where('status', 'active');
+        $query->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhere('ai_verification_status', 'approved'));
         foreach (['type', 'category'] as $field) if (isset($filters[$field])) $query->where($field, $filters[$field]);
         if (isset($filters['min_price'])) $query->where('price', '>=', $filters['min_price']);
         if (isset($filters['max_price'])) $query->where('price', '<=', $filters['max_price']);
@@ -42,7 +44,7 @@ class CatalogController extends Controller
 
     public function listing(Listing $listing)
     {
-        abort_unless($listing->status === 'active' || auth()->id() === $listing->host_id || $this->isAdmin(), 404);
+        abort_unless(($listing->status === 'active' && ($listing->type !== 'stay' || $listing->ai_verification_status === 'approved')) || auth()->id() === $listing->host_id || $this->isAdmin(), 404);
         $listing->load('userByHostId.profileById');
         $listing->loadAvg('reviewByListingId as average_rating', 'rating')->loadCount('reviewByListingId as reviews_count');
         return new ListingResource($listing);
@@ -50,23 +52,47 @@ class CatalogController extends Controller
 
     public function hostListings(string $host)
     {
-        return ListingResource::collection(Listing::where('host_id', $host)->where('status', 'active')->latest()->paginate(20));
+        return ListingResource::collection(Listing::where('host_id', $host)->where('status', 'active')
+            ->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhere('ai_verification_status', 'approved'))
+            ->latest()->paginate(20));
     }
 
     public function storeListing(Request $request)
     {
         $data = $request->validate($this->listingRules());
-        if (!$this->isVerifiedHost($request)) $data['status'] = 'draft';
         $data['host_id'] = $request->user()->id;
-        return (new ListingResource(Listing::create($data)))->response()->setStatusCode(201);
+        $data['status'] = ($data['type'] === 'stay' || !$this->isVerifiedHost($request)) ? 'draft' : ($data['status'] ?? 'active');
+        if ($data['type'] === 'stay') {
+            $this->assertStayReadyForAi(new Listing($data));
+        }
+        $listing = Listing::create([...$data, 'host_id' => $request->user()->id]);
+        if ($listing->type === 'stay') {
+            if (!(app(PropertyAiVerificationService::class)->submit($listing))) {
+                return response()->json(['message' => 'Property saved as draft, but AI verification could not be started.', 'data' => new ListingResource($listing->refresh())], 502);
+            }
+        }
+        return (new ListingResource($listing->refresh()))->response()->setStatusCode(201);
     }
 
     public function updateListing(Request $request, Listing $listing)
     {
         $this->authorizeOwner($request, $listing->host_id);
         $data = $request->validate($this->listingRules(true));
-        if (($data['status'] ?? null) === 'active' && !$this->isVerifiedHost($request) && !$this->isAdmin()) abort(403, 'Host verification is required before publishing listings.');
+        $reviewableFields = ['title', 'title_en', 'description', 'description_en', 'price', 'location', 'city', 'address', 'bedrooms', 'bathrooms', 'area_m2', 'property_type', 'amenities', 'images'];
+        $resubmittingStay = $listing->type === 'stay' && array_intersect(array_keys($data), $reviewableFields) !== [];
+        if (($data['status'] ?? null) === 'active' && !$resubmittingStay && !$this->isVerifiedHost($request) && !$this->isAdmin()) abort(403, 'Host verification is required before publishing listings.');
+        if ($listing->type === 'stay' && isset($data['status']) && $data['status'] === 'active' && !$resubmittingStay && $listing->ai_verification_status !== 'approved') abort(422, 'A stay must pass AI verification before it can be published.');
+        if ($resubmittingStay) {
+            $listing->fill($data);
+            $this->assertStayReadyForAi($listing);
+            $data['status'] = 'draft';
+        }
         $listing->update($data);
+        if ($listing->type === 'stay' && isset($data['status']) && $data['status'] === 'draft') {
+            if (!(app(PropertyAiVerificationService::class)->submit($listing->refresh()))) {
+                return response()->json(['message' => 'Property saved as draft, but AI verification could not be started.', 'data' => new ListingResource($listing->refresh())], 502);
+            }
+        }
         return new ListingResource($listing->refresh());
     }
 
@@ -150,7 +176,19 @@ class CatalogController extends Controller
             'capacity' => ['sometimes', 'nullable', 'integer', 'min:1'], 'location' => ['sometimes', 'nullable', 'string'],
             'images' => ['sometimes', 'array', 'max:6'], 'images.*' => ['string', 'max:2048'],
             'starts_at' => ['sometimes', 'nullable', 'date'], 'ends_at' => ['sometimes', 'nullable', 'date', 'after_or_equal:starts_at'],
+            'city' => ['sometimes', 'nullable', 'string', 'max:191'], 'address' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'bedrooms' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100'], 'bathrooms' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100'],
+            'area_m2' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000'], 'property_type' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'amenities' => ['sometimes', 'array', 'max:100'], 'amenities.*' => ['string', 'max:191'],
             'status' => ['sometimes', Rule::in(['active', 'draft', 'blocked'])], 'is_featured' => ['prohibited']];
+    }
+
+    private function assertStayReadyForAi(Listing $listing): void
+    {
+        $missing = collect(['city', 'address', 'bedrooms', 'bathrooms', 'area_m2', 'property_type', 'price', 'title', 'description'])
+            ->filter(fn (string $field) => blank($listing->{$field}))->values()->all();
+        if (count($listing->images ?? []) < 5) $missing[] = 'images (at least 5)';
+        abort_if($missing !== [], 422, 'Complete the property details required for AI review: '.implode(', ', $missing).'.');
     }
 
     private function competitionRules(bool $partial = false): array

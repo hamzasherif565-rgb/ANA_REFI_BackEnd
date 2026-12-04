@@ -7,7 +7,10 @@ use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\EngagementController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PropertyAiReviewController;
 use Illuminate\Support\Facades\Route;
+
+Route::patch('properties/{listing}/review', PropertyAiReviewController::class)->name('api.properties.review');
 
 Route::prefix('v1')->group(function (): void {
     Route::post('payments/paymob/webhook', [PaymentController::class, 'paymobWebhook'])->name('api.v1.payments.paymob.webhook');

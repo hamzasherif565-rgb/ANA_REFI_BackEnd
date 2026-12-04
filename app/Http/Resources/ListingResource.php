@@ -14,6 +14,14 @@ class ListingResource extends JsonResource
             'title_en' => $this->title_en, 'description' => $this->description, 'description_en' => $this->description_en,
             'category' => $this->category, 'price' => $this->price, 'discount' => $this->discount,
             'capacity' => $this->capacity, 'location' => $this->location, 'images' => $this->images ?? [],
+            'city' => $this->city, 'address' => $this->address, 'bedrooms' => $this->bedrooms,
+            'bathrooms' => $this->bathrooms, 'area_m2' => $this->area_m2, 'property_type' => $this->property_type,
+            'amenities' => $this->amenities ?? [], 'ai_verification_status' => $this->ai_verification_status,
+            'ai_verification_report' => $this->when(
+                $request->user()?->id === $this->host_id || $request->user()?->is_super_admin || $request->user()?->userRoleByUserId()->where('role', 'admin')->exists(),
+                $this->ai_verification_report
+            ),
+            'ai_verified_at' => $this->ai_verified_at,
             'starts_at' => $this->starts_at, 'ends_at' => $this->ends_at, 'is_featured' => (bool) $this->is_featured,
             'status' => $this->status, 'created_at' => $this->created_at,
             'host' => $this->whenLoaded('userByHostId', fn () => [

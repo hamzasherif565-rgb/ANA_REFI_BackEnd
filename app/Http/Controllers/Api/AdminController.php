@@ -28,6 +28,9 @@ class AdminController extends Controller
     public function updateListingStatus(Request $request, Listing $listing)
     {
         $data = $request->validate(['status' => ['required', 'in:active,draft,blocked']]);
+        if ($listing->type === 'stay' && $data['status'] === 'active' && $listing->ai_verification_status !== 'approved') {
+            abort(422, 'A stay must pass AI verification before it can be published.');
+        }
         $listing->update($data);
         return response()->json(['data' => $listing->refresh()]);
     }
@@ -250,6 +253,6 @@ class AdminController extends Controller
     {
         return response()->json(['data' => ['travelers' => Profile::where('account_type', 'traveler')->count(), 'hosts' => Profile::where('account_type', 'host')->count(),
             'bookings' => \App\Models\Booking::count(), 'volunteers' => VolunteerRequest::where('status', 'approved')->count(),
-            'listings' => Listing::where('status', 'active')->count(), 'competitions' => \App\Models\Competition::count()]]);
+            'listings' => Listing::where('status', 'active')->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhere('ai_verification_status', 'approved'))->count(), 'competitions' => \App\Models\Competition::count()]]);
     }
 }

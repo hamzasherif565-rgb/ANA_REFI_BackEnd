@@ -17,6 +17,12 @@ return [
         'feature_price_egp' => env('FEATURE_REQUEST_PRICE_EGP', 500),
     ],
 
+    'property_ai' => [
+        'webhook_url' => env('PROPERTY_AI_WEBHOOK_URL'),
+        'callback_secret' => env('PROPERTY_AI_CALLBACK_SECRET'),
+        'timeout' => (int) env('PROPERTY_AI_TIMEOUT', 30),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
