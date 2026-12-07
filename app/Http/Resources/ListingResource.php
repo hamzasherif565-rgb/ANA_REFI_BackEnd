@@ -1,9 +1,10 @@
 <?php
 
-namespace App\Http\Resources;
+namespace App\\Http\\Resources;
 
-use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\\Http\\Request;
+use Illuminate\\Http\\Resources\\Json\\JsonResource;
+use Illuminate\\Support\\Facades\\Storage;
 
 class ListingResource extends JsonResource
 {
@@ -35,14 +36,51 @@ class ListingResource extends JsonResource
         ];
     }
 
+    /**
+     * Normalize legacy image URLs and paths while preserving external URLs.
+     * Older records may omit the "listings/" directory added by the upload endpoint.
+     */
     private function imageUrl(mixed $image): ?string
     {
-        if (!is_string($image) || trim($image) === '') return null;
-        if (filter_var($image, FILTER_VALIDATE_URL) || str_starts_with($image, '//')) return $image;
+        if (!is_string($image) || trim($image) === '') {
+            return null;
+        }
 
-        $path = ltrim($image, '/');
-        if (str_starts_with($path, 'storage/')) $path = substr($path, strlen('storage/'));
+        $image = trim($image);
+        if (str_starts_with($image, '//')) {
+            return $image;
+        }
 
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        if (filter_var($image, FILTER_VALIDATE_URL)) {
+            $imageHost = parse_url($image, PHP_URL_HOST);
+            if (!$appHost || !$imageHost || strcasecmp($appHost, $imageHost) !== 0) {
+                return $image;
+            }
+
+            $image = (string) parse_url($image, PHP_URL_PATH);
+        }
+
+        $path = rawurldecode(ltrim($image, '/'));
+        if (str_starts_with($path, 'storage/')) {
+            $path = substr($path, strlen('storage/'));
+        }
+
+        $path = preg_replace('#/+#', '/', $path);
+        if (!$path || in_array('..', explode('/', $path), true)) {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        // Legacy records used /{host_id}/{filename}; current uploads use listings/{host_id}/{filename}.
+        if (!$disk->exists($path) && $this->host_id && str_starts_with($path, $this->host_id.'/')) {
+            $legacyUploadPath = 'listings/'.$path;
+            if ($disk->exists($legacyUploadPath)) {
+                $path = $legacyUploadPath;
+            }
+        }
+
+        return $disk->url($path);
     }
 }
