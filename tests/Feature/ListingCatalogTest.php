@@ -75,6 +75,7 @@ class ListingCatalogTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
     }
+
     public function test_legacy_host_folder_image_paths_resolve_to_the_current_upload_folder(): void
     {
         Storage::fake('public');
@@ -93,12 +94,11 @@ class ListingCatalogTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->getJson('/api/v1/listings?type=product')
+        $this->getJson('/api/v1/listings?type=product&search=Legacy%20image')
             ->assertOk()
             ->assertJsonPath(
                 'data.0.image_urls.0',
                 config('filesystems.disks.public.url').'/listings/host-1/legacy.jpg',
             );
     }
-
 }
