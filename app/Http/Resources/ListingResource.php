@@ -42,7 +42,7 @@ class ListingResource extends JsonResource
      */
     private function imageUrl(mixed $image): ?string
     {
-        if (!is_string($image) || trim($image) === '') {
+        if (! is_string($image) || trim($image) === '') {
             return null;
         }
 
@@ -54,7 +54,7 @@ class ListingResource extends JsonResource
         $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
         if (filter_var($image, FILTER_VALIDATE_URL)) {
             $imageHost = parse_url($image, PHP_URL_HOST);
-            if (!$appHost || !$imageHost || strcasecmp($appHost, $imageHost) !== 0) {
+            if (! $appHost || ! $imageHost || strcasecmp($appHost, $imageHost) !== 0) {
                 return $image;
             }
 
@@ -67,20 +67,24 @@ class ListingResource extends JsonResource
         }
 
         $path = preg_replace('#/+#', '/', $path);
-        if (!$path || in_array('..', explode('/', $path), true)) {
+        if (! $path || in_array('..', explode('/', $path), true)) {
             return null;
         }
 
         $disk = Storage::disk('public');
 
         // Legacy records used /{host_id}/{filename}; current uploads use listings/{host_id}/{filename}.
-        if (!$disk->exists($path) && $this->host_id && str_starts_with($path, $this->host_id.'/')) {
+        if (! $disk->exists($path) && $this->host_id && str_starts_with($path, $this->host_id.'/')) {
             $legacyUploadPath = 'listings/'.$path;
             if ($disk->exists($legacyUploadPath)) {
                 $path = $legacyUploadPath;
             }
         }
 
-        return $disk->url($path);
+        $url = $disk->url($path);
+
+        // Storage fakes and custom disks can return a relative URL. API consumers need
+        // an absolute URL, including when APP_URL is configured without a trailing slash.
+        return str_starts_with($url, '/') ? rtrim((string) config('app.url'), '/').$url : $url;
     }
 }
