@@ -157,28 +157,7 @@ class CatalogController extends Controller
     {
         $data = $request->validate(['file' => ['required', 'image', 'max:10240']]);
         $path = $data['file']->store('listings/'.$request->user()->id, 'public');
-        abort_unless($path, 500, 'The image could not be saved.');
-
-        return response()->json([
-            'data' => [
-                'path' => $path,
-                'url' => route('api.v1.media', ['path' => $path]),
-            ],
-        ], 201);
-    }
-
-    /** Serve public listing images without relying on the public/storage symlink. */
-    public function showListingImage(string $path)
-    {
-        abort_if($path === '' || str_contains($path, '..') || str_starts_with($path, '/'), 404);
-
-        $disk = Storage::disk('public');
-        abort_unless($disk->exists($path), 404);
-
-        return $disk->response($path, null, [
-            'Cache-Control' => 'public, max-age=31536000, immutable',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return response()->json(['data' => ['path' => $path, 'url' => Storage::disk('public')->url($path)]], 201);
     }
 
     public function uploadIdentity(Request $request)
