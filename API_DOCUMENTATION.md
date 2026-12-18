@@ -151,6 +151,7 @@ All `/admin/...` routes require an authenticated admin role. The same applies to
 | Method | Endpoint | Request / behavior |
 | --- | --- | --- |
 | GET | `/admin/listings` | All listings, paginated (`per_page` default 100, max 100). |
+| PATCH | `/admin/listings/{listing}/status` | `{ "status": "active|draft|blocked" }`. Admins may manually publish a stay before AI review; this records `ai_verification_status: admin_approved` and cancels any pending AI request. |
 | GET | `/admin/users` | Profiles with user email, phone, and roles; optional `search` on display name; `per_page` default 30 (max 100). |
 | PATCH | `/admin/users/{user}/roles` | Admin only. Body: `roles` array of `traveler`, `host`, and/or `admin`; updates role rows and the profile account type together. Changes take effect on the next `/auth/user` request or login. |
 | PATCH | `/admin/users/{user}/block` | `{ "is_blocked": true }` or false; cannot block own account. |

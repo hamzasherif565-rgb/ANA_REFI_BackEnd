@@ -34,7 +34,7 @@ class CatalogController extends Controller
         } else {
             $query->where('status', 'active');
         }
-        $query->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhere('ai_verification_status', 'approved'));
+        $query->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhereIn('ai_verification_status', ['approved', 'admin_approved']));
         foreach (['type', 'category'] as $field) {
             if (isset($filters[$field])) {
                 $query->where($field, $filters[$field]);
@@ -66,7 +66,7 @@ class CatalogController extends Controller
 
     public function listing(Listing $listing)
     {
-        abort_unless(($listing->status === 'active' && ($listing->type !== 'stay' || $listing->ai_verification_status === 'approved')) || auth()->id() === $listing->host_id || $this->isAdmin(), 404);
+        abort_unless(($listing->status === 'active' && ($listing->type !== 'stay' || in_array($listing->ai_verification_status, ['approved', 'admin_approved'], true))) || auth()->id() === $listing->host_id || $this->isAdmin(), 404);
         $listing->load('userByHostId.profileById');
         $listing->loadAvg('reviewByListingId as average_rating', 'rating')->loadCount('reviewByListingId as reviews_count');
 
@@ -76,7 +76,7 @@ class CatalogController extends Controller
     public function hostListings(string $host)
     {
         return ListingResource::collection(Listing::where('host_id', $host)->where('status', 'active')
-            ->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhere('ai_verification_status', 'approved'))
+            ->where(fn ($q) => $q->where('type', '!=', 'stay')->orWhereIn('ai_verification_status', ['approved', 'admin_approved']))
             ->latest()->paginate(20));
     }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Listing;
+use App\Models\User;
 use App\Services\PropertyAiVerificationService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,7 @@ class PropertyAiReviewTest extends TestCase
         Schema::create('auth_users', function (Blueprint $table): void {
             $table->string('id')->primary();
             $table->string('email')->nullable();
+            $table->boolean('is_super_admin')->default(false);
         });
 
         Schema::create('public_host_verifications', function (Blueprint $table): void {
@@ -75,6 +77,37 @@ class PropertyAiReviewTest extends TestCase
         Schema::dropIfExists('public_listings');
         Schema::dropIfExists('auth_users');
         parent::tearDown();
+    }
+
+    public function test_admin_can_publish_stay_without_waiting_for_ai_and_invalidates_pending_review(): void
+    {
+        DB::table('auth_users')->insert([
+            'id' => 'admin-1', 'email' => 'admin@example.test', 'is_super_admin' => true,
+        ]);
+        $listingId = (string) Str::uuid();
+        DB::table('public_listings')->insert([
+            'id' => $listingId, 'host_id' => 'host-1', 'type' => 'stay', 'status' => 'draft',
+            'title' => 'Awaiting AI', 'ai_verification_status' => 'pending',
+            'ai_verification_request_id' => (string) Str::uuid(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::findOrFail('admin-1'), 'sanctum')
+            ->patchJson('/api/v1/admin/listings/'.$listingId.'/status', ['status' => 'active'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.ai_verification_status', 'admin_approved')
+            ->assertJsonPath('data.ai_verification_request_id', null);
+
+        $this->assertDatabaseHas('public_listings', [
+            'id' => $listingId, 'status' => 'active',
+            'ai_verification_status' => 'admin_approved', 'ai_verification_request_id' => null,
+        ]);
+
+        $this->getJson('/api/v1/listings?type=stay')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $listingId)
+            ->assertJsonPath('data.0.ai_verification_status', 'admin_approved');
     }
 
     public function test_submission_sends_request_id_and_does_not_overwrite_an_immediate_callback(): void
