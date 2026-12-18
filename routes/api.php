@@ -14,7 +14,6 @@ Route::patch('properties/{listing}/review', PropertyAiReviewController::class)->
 
 Route::prefix('v1')->group(function (): void {
     Route::post('payments/paymob/webhook', [PaymentController::class, 'paymobWebhook'])->name('api.v1.payments.paymob.webhook');
-    Route::get('media/{path}', [CatalogController::class, 'showListingImage'])->where('path', '.*')->name('api.v1.media');
     Route::prefix('auth')->group(function (): void {
         Route::get('google/redirect', [AuthController::class, 'googleRedirect'])->name('api.v1.auth.google.redirect');
         Route::get('google/callback', [AuthController::class, 'googleCallback'])->name('api.v1.auth.google.callback');

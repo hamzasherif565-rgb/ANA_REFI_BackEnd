@@ -81,6 +81,6 @@ class ListingResource extends JsonResource
             }
         }
 
-        return route('api.v1.media', ['path' => $path]);
+        return $disk->url($path);
     }
 }
