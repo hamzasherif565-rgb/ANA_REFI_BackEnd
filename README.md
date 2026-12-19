@@ -3,7 +3,7 @@
   <h1>ANA REFI</h1>
   <p><strong>From Village to the World</strong></p>
   <br />
-  <img src="docs/screenshots/ana-refi-homepage.png" alt="ANA REFI website homepage screenshot" width="100%" />
+  <!-- <img src="docs/screenshots/ana-refi-homepage.png" alt="ANA REFI website homepage screenshot" width="100%" /> -->
   <p>A bilingual rural tourism marketplace connecting travelers, hosts, local businesses, and communities across Egypt.</p>
   <p>
     <img src="https://img.shields.io/badge/Frontend-React%20%7C%20TypeScript-087ea4?style=for-the-badge" alt="Frontend: React and TypeScript" />
