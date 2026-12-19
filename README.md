@@ -2,6 +2,8 @@
   <img src="https://raw.githubusercontent.com/hamzasherif565-rgb/ANA_REFI_FRONTEND/main/public/favicon.png" alt="ANA REFI logo" width="112" />
   <h1>ANA REFI</h1>
   <p><strong>From Village to the World</strong></p>
+  <br />
+  <img src="docs/screenshots/ana-refi-homepage.png" alt="ANA REFI website homepage screenshot" width="100%" />
   <p>A bilingual rural tourism marketplace connecting travelers, hosts, local businesses, and communities across Egypt.</p>
   <p>
     <img src="https://img.shields.io/badge/Frontend-React%20%7C%20TypeScript-087ea4?style=for-the-badge" alt="Frontend: React and TypeScript" />
@@ -92,3 +94,4 @@ The backend is a Laravel 12 REST API under `/api/v1`, with Sanctum bearer token 
 - **Backend:** `D:\Laravel Projects\ANA_REFI_BACKEND`
 
 > This README summarizes the capabilities represented in the frontend source and backend routes/services. The API documentation is the reference for implemented backend behavior, which may differ from some frontend flows.
+
