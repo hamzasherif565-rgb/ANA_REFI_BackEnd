@@ -18,7 +18,11 @@ class AdminController extends Controller
 {
     public function featurePrice()
     {
-        return response()->json(['data' => ['amount_egp' => (int) config('services.paymob.feature_price_egp', 500), 'currency' => 'EGP']]);
+        return response()->json(['data' => [
+            'amount_egp' => (int) config('services.paymob.feature_price_egp', 500),
+            'currency' => 'EGP',
+            'checkout_available' => app(\App\Services\PaymobService::class)->isConfigured(),
+        ]]);
     }
 
     public function listings(Request $request)
@@ -163,7 +167,7 @@ class AdminController extends Controller
     {
         abort_unless($featureRequest->host_id === $request->user()->id, 403);
         abort_unless($featureRequest->status === 'pending' && $featureRequest->payment_status !== 'paid', 422, 'This feature request is no longer payable.');
-        abort_unless(config('services.paymob.secret_key') && config('services.paymob.public_key') && config('services.paymob.integration_id') && config('services.paymob.hmac_secret'), 503, 'Electronic payments are not configured yet.');
+        abort_unless($paymob->isConfigured(), 503, 'Electronic payments are not configured yet.');
         $phone = $request->user()->phone ?: UserContact::where('user_id', $request->user()->id)->value('phone');
         abort_unless($phone, 422, 'Add a phone number to your profile before paying.');
         $payment = DB::transaction(function () use ($featureRequest) {
@@ -193,7 +197,8 @@ class AdminController extends Controller
         $payment = \App\Models\Payment::where('feature_request_id', $featureRequest->id)->latest()->first();
         return response()->json(['data' => ['request_status' => $featureRequest->status, 'payment_status' => $featureRequest->payment_status,
             'attempt_status' => $payment?->status ?? 'unpaid', 'attempt_expires_at' => $payment?->expires_at,
-            'amount_cents' => $featureRequest->amount * 100, 'currency' => 'EGP', 'requires_review' => $payment?->requires_review ?? false]]);
+            'amount_cents' => $featureRequest->amount * 100, 'currency' => 'EGP', 'requires_review' => $payment?->requires_review ?? false,
+            'checkout_available' => app(\App\Services\PaymobService::class)->isConfigured()]]);
     }
 
     public function updateFeatureRequest(Request $request, FeatureRequest $featureRequest)

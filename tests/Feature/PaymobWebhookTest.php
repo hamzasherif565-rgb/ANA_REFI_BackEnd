@@ -154,10 +154,29 @@ class PaymobWebhookTest extends TestCase
             ->assertOk()->assertJsonPath('data.checkout_available', true);
     }
 
+    public function test_feature_price_reports_if_online_checkout_is_ready(): void
+    {
+        $this->getJson('/api/v1/feature-requests/price')
+            ->assertOk()
+            ->assertJsonPath('data.checkout_available', false);
+
+        config([
+            'services.paymob.secret_key' => 'sk_test_only',
+            'services.paymob.public_key' => 'pk_test_only',
+            'services.paymob.integration_id' => '12345',
+            'services.paymob.hmac_secret' => $this->hmacSecret,
+            'services.paymob.frontend_url' => 'https://ana-refi.test',
+        ]);
+
+        $this->getJson('/api/v1/feature-requests/price')
+            ->assertOk()
+            ->assertJsonPath('data.checkout_available', true);
+    }
+
     public function test_repeated_checkout_start_does_not_create_a_second_live_attempt(): void
     {
-        config(['services.paymob.secret_key' => 'sk_test_only', 'services.paymob.public_key' => 'pk_test_only', 'services.paymob.integration_id' => '12345', 'services.paymob.frontend_url' => 'https://ana-refi.test']);
-        Http::fake(['https://accept.paymob.com/v1/intention/' => Http::response(['id' => 'pi_test_1', 'intention_order_id' => '9001', 'client_secret' => 'csk_test_1'], 201)]);
+        config(['services.paymob.base_url' => 'https://paymob.test', 'services.paymob.secret_key' => 'sk_test_only', 'services.paymob.public_key' => 'pk_test_only', 'services.paymob.integration_id' => '12345', 'services.paymob.frontend_url' => 'https://ana-refi.test']);
+        Http::fake(['https://paymob.test/v1/intention/' => Http::response(['id' => 'pi_test_1', 'intention_order_id' => '9001', 'client_secret' => 'csk_test_1'], 201)]);
         $booking = $this->createBooking();
         \Illuminate\Support\Facades\DB::table('public_user_contacts')->insert(['user_id' => $booking->user_id, 'phone' => '+201111111111']);
         $user = User::findOrFail($booking->user_id);

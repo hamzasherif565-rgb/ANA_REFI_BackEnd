@@ -11,10 +11,14 @@ class PaymobService
 {
     public function isConfigured(): bool
     {
+        $baseUrl = rtrim((string) config('services.paymob.base_url'), '/');
+
         return (bool) config('services.paymob.secret_key')
             && (bool) config('services.paymob.public_key')
             && (bool) config('services.paymob.integration_id')
             && (bool) config('services.paymob.hmac_secret')
+            && filter_var($baseUrl, FILTER_VALIDATE_URL)
+            && str_starts_with($baseUrl, 'https://')
             && is_string(config('services.paymob.frontend_url'))
             && str_starts_with(config('services.paymob.frontend_url'), 'https://');
     }
@@ -24,6 +28,7 @@ class PaymobService
         $secretKey = config('services.paymob.secret_key');
         $publicKey = config('services.paymob.public_key');
         $integrationId = config('services.paymob.integration_id');
+        $baseUrl = rtrim((string) config('services.paymob.base_url'), '/');
         $frontendUrl = rtrim((string) config('services.paymob.frontend_url'), '/');
         if (!$secretKey || !$publicKey || !$integrationId || !$frontendUrl) {
             throw new RuntimeException('Paymob is not configured. Add test credentials before enabling checkout.');
@@ -36,7 +41,7 @@ class PaymobService
         $profile = $user->profileById;
         $name = preg_split('/\s+/', trim((string) ($profile?->display_name ?: 'ANA Refi Customer')), 2);
         $response = Http::acceptJson()->asJson()->withToken($secretKey, 'Token')
-            ->timeout(20)->post('https://accept.paymob.com/v1/intention/', [
+            ->timeout(20)->post($baseUrl.'/v1/intention/', [
                 'amount' => $payment->amount_cents,
                 'currency' => $payment->currency,
                 'payment_methods' => [(int) $integrationId],
