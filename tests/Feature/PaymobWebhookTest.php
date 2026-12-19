@@ -134,7 +134,24 @@ class PaymobWebhookTest extends TestCase
         $user = User::findOrFail($booking->user_id);
 
         $this->actingAs($user)->getJson('/api/v1/bookings/'.$booking->id.'/payment')
-            ->assertOk()->assertJsonPath('data.attempt_status', 'pending')->assertJsonPath('data.payment_status', 'pending');
+            ->assertOk()->assertJsonPath('data.attempt_status', 'pending')->assertJsonPath('data.payment_status', 'pending')
+            ->assertJsonPath('data.checkout_available', false);
+    }
+
+    public function test_payment_status_reports_checkout_available_only_when_paymob_is_configured(): void
+    {
+        config([
+            'services.paymob.secret_key' => 'sk_test_only',
+            'services.paymob.public_key' => 'pk_test_only',
+            'services.paymob.integration_id' => '12345',
+            'services.paymob.hmac_secret' => $this->hmacSecret,
+            'services.paymob.frontend_url' => 'https://ana-refi.test',
+        ]);
+        $booking = $this->createBooking();
+        $user = User::findOrFail($booking->user_id);
+
+        $this->actingAs($user)->getJson('/api/v1/bookings/'.$booking->id.'/payment')
+            ->assertOk()->assertJsonPath('data.checkout_available', true);
     }
 
     public function test_repeated_checkout_start_does_not_create_a_second_live_attempt(): void

@@ -19,7 +19,7 @@ class PaymentController extends Controller
         abort_unless($booking->user_id === $request->user()->id, 403);
         abort_unless($booking->status === 'pending', 422, 'Only pending bookings can be paid.');
         abort_if($booking->amount <= 0, 422, 'This booking does not require an electronic payment.');
-        abort_if(!config('services.paymob.secret_key') || !config('services.paymob.public_key') || !config('services.paymob.integration_id') || !config('services.paymob.hmac_secret'), 503, 'Electronic payments are not configured yet.');
+        abort_unless($paymob->isConfigured(), 503, 'Electronic payments are not configured yet.');
         $phone = $request->user()->phone ?: $request->user()->userContactByUserId()->value('phone');
         abort_unless($phone, 422, 'Add a phone number to your profile before paying.');
 
@@ -51,7 +51,7 @@ class PaymentController extends Controller
         ]], 201);
     }
 
-    public function show(Request $request, Booking $booking): JsonResponse
+    public function show(Request $request, Booking $booking, PaymobService $paymob): JsonResponse
     {
         $isAdmin = $request->user()->hasRole('admin');
         abort_unless($booking->user_id === $request->user()->id || $booking->host_id === $request->user()->id || $isAdmin, 403);
@@ -64,6 +64,7 @@ class PaymentController extends Controller
             'attempt_expires_at' => $payment?->expires_at,
             'attempt_status' => $payment?->status ?? 'unpaid',
             'requires_review' => $payment?->requires_review ?? false,
+            'checkout_available' => $paymob->isConfigured(),
         ]]);
     }
 

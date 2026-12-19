@@ -9,6 +9,16 @@ use RuntimeException;
 
 class PaymobService
 {
+    public function isConfigured(): bool
+    {
+        return (bool) config('services.paymob.secret_key')
+            && (bool) config('services.paymob.public_key')
+            && (bool) config('services.paymob.integration_id')
+            && (bool) config('services.paymob.hmac_secret')
+            && is_string(config('services.paymob.frontend_url'))
+            && str_starts_with(config('services.paymob.frontend_url'), 'https://');
+    }
+
     public function createCheckout(Payment $payment, User $user, string $description, string $returnUrl): array
     {
         $secretKey = config('services.paymob.secret_key');
