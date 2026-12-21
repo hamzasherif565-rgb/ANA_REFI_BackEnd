@@ -96,6 +96,21 @@ class VolunteersEndpointTest extends TestCase
             ->assertJsonPath('data.user_id', $user->id);
     }
 
+    public function test_application_submission_updates_the_existing_application(): void
+    {
+        $user = $this->createUser();
+        $payload = [
+            'full_name' => 'Test Volunteer', 'email' => 'volunteer@example.test',
+            'phone' => '01234567890', 'interest_area' => 'Farming',
+            'availability' => 'Weekends', 'motivation' => 'I want to help local communities.',
+        ];
+        $this->actingAs($user)->postJson('/api/v1/volunteers/applications', $payload)
+            ->assertCreated()->assertJsonPath('data.status', 'pending');
+        $this->postJson('/api/v1/volunteers/applications', [...$payload, 'availability' => 'Fridays'])
+            ->assertCreated()->assertJsonPath('data.availability', 'Fridays');
+        $this->assertDatabaseCount('public_volunteer_requests', 1);
+    }
+
     private function createUser(): User
     {
         $user = new User();

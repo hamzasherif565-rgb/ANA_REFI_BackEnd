@@ -266,7 +266,8 @@ class AdminController extends Controller
 
     public function serviceRequests(Request $request)
     {
-        return response()->json(['data' => \App\Models\VolunteerServiceRequest::where('volunteer_user_id', $request->user()->id)->latest()->paginate(30)]);
+        $column = $request->query('mode') === 'sent' ? 'requester_id' : 'volunteer_user_id';
+        return response()->json(['data' => \App\Models\VolunteerServiceRequest::with('volunteerRequestByVolunteerId')->where($column, $request->user()->id)->latest()->paginate(30)]);
     }
 
     public function createServiceRequest(Request $request)
@@ -275,14 +276,22 @@ class AdminController extends Controller
             'requested_time' => ['sometimes', 'nullable', 'string', 'max:100'], 'location' => ['required', 'string', 'max:1000'], 'reason' => ['required', 'string', 'max:5000'],
             'people_count' => ['sometimes', 'integer', 'min:1', 'max:100'], 'notes' => ['sometimes', 'nullable', 'string', 'max:5000']]);
         $volunteer = VolunteerRequest::where('status', 'approved')->findOrFail($data['volunteer_id']);
+        abort_if($volunteer->user_id === $request->user()->id, 422, 'You cannot request yourself.');
         $row = \App\Models\VolunteerServiceRequest::create([...$data, 'requester_id' => $request->user()->id, 'volunteer_id' => $volunteer->id, 'volunteer_user_id' => $volunteer->user_id, 'status' => 'pending']);
         return response()->json(['data' => $row], 201);
     }
 
     public function updateServiceRequest(Request $request, \App\Models\VolunteerServiceRequest $serviceRequest)
     {
-        abort_unless($serviceRequest->volunteer_user_id === $request->user()->id || $request->user()->hasRole('admin'), 403);
-        $serviceRequest->update($request->validate(['status' => ['required', 'in:pending,approved,rejected,completed,cancelled']]));
+        $data = $request->validate(['status' => ['required', 'in:approved,rejected,completed,cancelled']]);
+        if ($data['status'] === 'cancelled') {
+            abort_unless($serviceRequest->requester_id === $request->user()->id, 403);
+            abort_unless(in_array($serviceRequest->status, ['pending', 'approved'], true), 422);
+        } else {
+            abort_unless($serviceRequest->volunteer_user_id === $request->user()->id || $request->user()->hasRole('admin'), 403);
+            abort_unless(($serviceRequest->status === 'pending' && in_array($data['status'], ['approved', 'rejected'], true)) || ($serviceRequest->status === 'approved' && $data['status'] === 'completed'), 422);
+        }
+        $serviceRequest->update($data);
         return response()->json(['data' => $serviceRequest->refresh()]);
     }
 
