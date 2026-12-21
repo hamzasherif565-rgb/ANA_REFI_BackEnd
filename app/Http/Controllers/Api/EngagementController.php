@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\CommunityPost;
+use App\Models\CommunityComment;
 use App\Models\Competition;
 use App\Models\ContactMessage;
 use App\Models\Favorite;
@@ -91,18 +92,47 @@ class EngagementController extends Controller
     public function posts(Request $request)
     {
         $perPage = min((int) $request->integer('per_page', 60), 100);
-        return response()->json(['data' => CommunityPost::with('userByUserId.profileById')->latest('created_at')->paginate($perPage)]);
+        $userId = auth('sanctum')->id();
+        $posts = CommunityPost::with(['userByUserId.profileById', 'listingByListingId'])
+            ->withCount(['likes', 'comments'])
+            ->withExists(['likes as liked_by_me' => fn ($query) => $query->where('auth_users.id', $userId)])
+            ->latest('created_at')->paginate(max(1, $perPage));
+        return response()->json(['data' => $posts]);
     }
 
     public function addPost(Request $request)
     {
-        $data = $request->validate(['title' => ['required', 'string', 'max:255'], 'body' => ['required', 'string', 'max:10000'], 'image_url' => ['sometimes', 'nullable', 'url'], 'listing_id' => ['sometimes', 'nullable', 'uuid', 'exists:public_listings,id']]);
+        $data = $request->validate(['title' => ['required', 'string', 'max:255'], 'body' => ['required', 'string', 'max:10000'], 'image_url' => ['sometimes', 'nullable', 'url'], 'images' => ['sometimes', 'nullable', 'array', 'max:8'], 'images.*' => ['required', 'url'], 'listing_id' => ['sometimes', 'nullable', 'uuid', 'exists:public_listings,id']]);
         if (!empty($data['listing_id'])) {
             $listing = Listing::findOrFail($data['listing_id']);
             abort_unless($listing->status === 'active' || $listing->host_id === $request->user()->id, 403);
         }
-        $post = CommunityPost::create([...$data, 'user_id' => $request->user()->id]);
+        $post = CommunityPost::create([...$data, 'user_id' => $request->user()->id, 'created_at' => now()]);
         return response()->json(['data' => $post->load('userByUserId.profileById')], 201);
+    }
+
+    public function likePost(Request $request, CommunityPost $post)
+    {
+        $post->likes()->syncWithoutDetaching([$request->user()->id]);
+        return response()->json(['data' => ['likes_count' => $post->likes()->count(), 'liked_by_me' => true]]);
+    }
+
+    public function unlikePost(Request $request, CommunityPost $post)
+    {
+        $post->likes()->detach($request->user()->id);
+        return response()->json(['data' => ['likes_count' => $post->likes()->count(), 'liked_by_me' => false]]);
+    }
+
+    public function commentsPost(CommunityPost $post)
+    {
+        return response()->json(['data' => $post->comments()->with('author.profileById')->oldest('created_at')->paginate(50)]);
+    }
+
+    public function commentPost(Request $request, CommunityPost $post)
+    {
+        $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
+        $comment = CommunityComment::create([...$data, 'post_id' => $post->id, 'user_id' => $request->user()->id]);
+        return response()->json(['data' => $comment->refresh()->load('author.profileById')], 201);
     }
 
     public function deletePost(Request $request, CommunityPost $post)

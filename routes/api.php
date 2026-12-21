@@ -39,6 +39,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('feature-requests/price', [AdminController::class, 'featurePrice']);
     Route::get('volunteers', [AdminController::class, 'volunteers']);
     Route::get('community/posts', [EngagementController::class, 'posts']);
+    Route::get('community/posts/{post}/comments', [EngagementController::class, 'commentsPost']);
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('profile', [ProfileController::class, 'show']);
@@ -83,6 +84,9 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('notifications/{notification}', [EngagementController::class, 'deleteNotification']);
         Route::post('community/posts', [EngagementController::class, 'addPost']);
         Route::delete('community/posts/{post}', [EngagementController::class, 'deletePost']);
+        Route::put('community/posts/{post}/like', [EngagementController::class, 'likePost']);
+        Route::delete('community/posts/{post}/like', [EngagementController::class, 'unlikePost']);
+        Route::post('community/posts/{post}/comments', [EngagementController::class, 'commentPost']);
 
         Route::post('feature-requests', [AdminController::class, 'createFeatureRequest'])->middleware('role:host');
         Route::post('feature-requests/{featureRequest}/payment-intentions', [AdminController::class, 'createFeaturePaymentIntent'])->middleware(['role:host', 'throttle:10,1']);
