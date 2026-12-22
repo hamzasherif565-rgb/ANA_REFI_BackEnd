@@ -58,9 +58,10 @@ return [
             'bucket' => env('R2_BUCKET', env('S3_BUCKET', env('AWS_BUCKET'))),
             'url' => env('AWS_URL'),
             'endpoint' => env('R2_ENDPOINT', env('S3_ENDPOINT', env('AWS_ENDPOINT'))),
-            'use_path_style_endpoint' => env('R2_ENDPOINT') ? true : env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'request_checksum_calculation' => env('R2_ENDPOINT') ? 'when_required' : 'when_supported',
-            'response_checksum_validation' => env('R2_ENDPOINT') ? 'when_required' : 'when_supported',
+            'use_path_style_endpoint' => env('R2_ENDPOINT') || str_contains((string) env('S3_ENDPOINT', env('AWS_ENDPOINT')), '/storage/v1/s3')
+                ? true : env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'request_checksum_calculation' => env('R2_ENDPOINT') || str_contains((string) env('S3_ENDPOINT'), '/storage/v1/s3') ? 'when_required' : 'when_supported',
+            'response_checksum_validation' => env('R2_ENDPOINT') || str_contains((string) env('S3_ENDPOINT'), '/storage/v1/s3') ? 'when_required' : 'when_supported',
             'throw' => false,
             'report' => false,
         ],

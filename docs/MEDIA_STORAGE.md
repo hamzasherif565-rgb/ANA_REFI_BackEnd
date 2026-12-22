@@ -1,5 +1,24 @@
 # Persistent media storage
 
+## Supabase Storage
+
+Create a bucket in Storage, then generate S3 access keys in the project's
+Storage configuration. Copy the endpoint and region from its S3 configuration.
+Set these variables in the deployed app:
+
+```dotenv
+FILESYSTEM_DISK=s3
+MEDIA_DISK=s3
+S3_ENDPOINT=https://PROJECT_REF.storage.supabase.co/storage/v1/s3
+S3_REGION=PROJECT_REGION
+S3_BUCKET=your-bucket-name
+S3_ACCESS_KEY_ID=your-s3-access-key-id
+S3_SECRET_ACCESS_KEY=your-s3-secret-access-key
+```
+
+Use the generated S3 key pair. Keep the bucket private and the keys on the
+server. Redeploy, then run the persistence check described below.
+
 ## Cloudflare R2
 
 Create an R2 bucket and an R2 API token with read/write access to that bucket.
