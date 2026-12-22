@@ -79,7 +79,7 @@ class AdminController extends Controller
         $data = $request->validate(['first_name' => ['required', 'string', 'max:100'], 'last_name' => ['required', 'string', 'max:100'], 'national_id' => ['required', 'digits:14'], 'id_front_path' => ['required', 'string', 'max:1024'], 'id_back_path' => ['required', 'string', 'max:1024']]);
         foreach (['id_front_path', 'id_back_path'] as $field) {
             $path = $data[$field];
-            abort_unless(str_starts_with($path, 'identity-docs/'.$request->user()->id.'/') && \Illuminate\Support\Facades\Storage::disk('local')->exists($path), 422, 'Upload both identity documents before submitting verification.');
+            abort_unless(str_starts_with($path, 'identity-docs/'.$request->user()->id.'/') && \Illuminate\Support\Facades\Storage::disk(\App\Services\MediaStorage::documentsDisk())->exists($path), 422, 'Upload both identity documents before submitting verification.');
         }
         return response()->json(['data' => \App\Models\HostVerification::updateOrCreate(['user_id' => $request->user()->id], [...$data, 'status' => 'pending'])], 201);
     }

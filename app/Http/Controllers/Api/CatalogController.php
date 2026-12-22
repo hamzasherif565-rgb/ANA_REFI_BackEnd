@@ -11,6 +11,7 @@ use App\Models\HostVerification;
 use App\Models\Listing;
 use App\Models\Notification;
 use App\Services\PropertyAiVerificationService;
+use App\Services\MediaStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,7 @@ class CatalogController extends Controller
 {
     public function listingImage(string $path)
     {
-        $disk = Storage::disk('public');
+        $disk = Storage::disk(MediaStorage::disk());
         $file = 'listings/'.$path;
         abort_unless($disk->exists($file), 404);
         return $disk->response($file);
@@ -212,12 +213,9 @@ class CatalogController extends Controller
     {
         // Accept raster web formats only; never trust the client supplied filename or MIME type.
         $data = $request->validate(['file' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'mimes:jpg,jpeg,png,webp', 'max:10240']]);
-        $path = $data['file']->store('listings/'.$request->user()->id, 'public');
+        $path = $data['file']->store('listings/'.$request->user()->id, MediaStorage::uploadDisk());
         abort_unless($path, 500, 'The image could not be stored.');
-        $url = Storage::disk('public')->url($path);
-        if (str_starts_with($url, '/')) {
-            $url = rtrim((string) config('app.url'), '/').$url;
-        }
+        $url = MediaStorage::listingUrl($path);
 
         return response()->json(['data' => ['path' => $path, 'url' => $url]], 201);
     }
@@ -225,7 +223,8 @@ class CatalogController extends Controller
     public function uploadIdentity(Request $request)
     {
         $data = $request->validate(['file' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'mimes:jpg,jpeg,png,webp', 'max:10240'], 'side' => ['required', Rule::in(['front', 'back'])]]);
-        $path = $data['file']->store('identity-docs/'.$request->user()->id, 'local');
+        MediaStorage::uploadDisk();
+        $path = $data['file']->store('identity-docs/'.$request->user()->id, MediaStorage::documentsDisk());
         abort_unless($path, 500, 'The document could not be stored.');
 
         return response()->json(['data' => ['path' => $path]], 201);

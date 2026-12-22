@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
+use App\Services\MediaStorage;
 
 class ListingResource extends JsonResource
 {
@@ -62,6 +63,9 @@ class ListingResource extends JsonResource
         }
 
         $path = rawurldecode(ltrim($image, '/'));
+        if (str_starts_with($path, 'api/v1/listing-images/')) {
+            return MediaStorage::listingUrl(substr($path, strlen('api/v1/listing-images/')));
+        }
         if (str_starts_with($path, 'storage/')) {
             $path = substr($path, strlen('storage/'));
         }
@@ -71,7 +75,11 @@ class ListingResource extends JsonResource
             return null;
         }
 
-        $disk = Storage::disk('public');
+        if (str_starts_with($path, 'listings/')) {
+            return MediaStorage::listingUrl($path);
+        }
+
+        $disk = Storage::disk(MediaStorage::disk());
 
         // Legacy records used /{host_id}/{filename}; current uploads use listings/{host_id}/{filename}.
         if (! $disk->exists($path) && $this->host_id && str_starts_with($path, $this->host_id.'/')) {
@@ -79,11 +87,6 @@ class ListingResource extends JsonResource
             if ($disk->exists($legacyUploadPath)) {
                 $path = $legacyUploadPath;
             }
-        }
-
-        if (str_starts_with($path, 'listings/')) {
-            $segments = array_map('rawurlencode', explode('/', substr($path, strlen('listings/'))));
-            return rtrim((string) config('app.url'), '/').'/api/v1/listing-images/'.implode('/', $segments);
         }
 
         $url = $disk->url($path);

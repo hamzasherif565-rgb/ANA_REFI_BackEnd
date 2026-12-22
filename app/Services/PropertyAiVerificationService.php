@@ -135,7 +135,9 @@ class PropertyAiVerificationService
                 return $image;
             }
 
-            return Storage::disk('public')->url((string) $image);
+            return str_starts_with((string) $image, 'listings/')
+                ? MediaStorage::listingUrl((string) $image)
+                : Storage::disk(MediaStorage::disk())->url((string) $image);
         })->values()->all();
     }
 
