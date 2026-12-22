@@ -81,6 +81,11 @@ class ListingResource extends JsonResource
             }
         }
 
+        if (str_starts_with($path, 'listings/')) {
+            $segments = array_map('rawurlencode', explode('/', substr($path, strlen('listings/'))));
+            return rtrim((string) config('app.url'), '/').'/api/v1/listing-images/'.implode('/', $segments);
+        }
+
         $url = $disk->url($path);
 
         // Storage fakes and custom disks can return a relative URL. API consumers need

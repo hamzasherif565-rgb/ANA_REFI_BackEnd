@@ -29,6 +29,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('profiles/{profile}', [AdminController::class, 'publicProfiles']);
     Route::get('stats', [AdminController::class, 'stats']);
     Route::get('listings', [CatalogController::class, 'listings']);
+    Route::get('listing-images/{path}', [CatalogController::class, 'listingImage'])->where('path', '.*');
     Route::get('listings/featured', [CatalogController::class, 'featured']);
     Route::get('listings/{listing}', [CatalogController::class, 'listing']);
     Route::get('hosts/{host}/listings', [CatalogController::class, 'hostListings']);

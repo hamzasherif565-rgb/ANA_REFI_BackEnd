@@ -17,6 +17,14 @@ use Illuminate\Validation\Rule;
 
 class CatalogController extends Controller
 {
+    public function listingImage(string $path)
+    {
+        $disk = Storage::disk('public');
+        $file = 'listings/'.$path;
+        abort_unless($disk->exists($file), 404);
+        return $disk->response($file);
+    }
+
     public function listings(Request $request)
     {
         $filters = $request->validate([
