@@ -25,7 +25,7 @@ class Booking extends Model
         return array (
   'created_at' => 'datetime',
   'updated_at' => 'datetime',
-  'booking_date' => 'date',
+  'booking_date' => 'date:Y-m-d',
   'verified_at' => 'datetime',
 );
     }
