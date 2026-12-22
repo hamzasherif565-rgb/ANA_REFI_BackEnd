@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Support\Str;
 
 class Booking extends Model
 {
@@ -25,7 +26,15 @@ class Booking extends Model
   'created_at' => 'datetime',
   'updated_at' => 'datetime',
   'booking_date' => 'date',
+  'verified_at' => 'datetime',
 );
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Booking $booking) {
+            $booking->qr_token = Str::random(48);
+        });
     }
 
     public function userByHostId(): BelongsTo { return $this->belongsTo(\App\Models\User::class, 'host_id', 'id'); }

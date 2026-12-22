@@ -135,6 +135,22 @@ class BookingController extends Controller
         return response()->json(['data' => $rows]);
     }
 
+    public function verifyQr(Request $request)
+    {
+        $data = $request->validate(['qr_token' => ['required', 'string', 'size:48']]);
+        return DB::transaction(function () use ($request, $data) {
+            $booking = Booking::where('qr_token', $data['qr_token'])->where('host_id', $request->user()->id)
+                ->lockForUpdate()->firstOrFail();
+            abort_unless($booking->status === 'confirmed', 422, 'Only confirmed bookings can be verified.');
+            abort_if($booking->verified_at !== null, 422, 'This booking has already been verified.');
+            abort_unless($booking->amount == 0 || Payment::where('booking_id', $booking->id)
+                ->where('status', 'paid')->where('requires_review', false)->exists(), 422, 'Verified payment is required.');
+            $booking->verified_at = now();
+            $booking->save();
+            return response()->json(['data' => $this->present($booking->refresh())]);
+        });
+    }
+
     public function participants(Request $request, Competition $competition)
     {
         abort_unless($competition->host_id === $request->user()->id || $request->user()->hasRole('admin'), 403);

@@ -69,6 +69,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('host/listings', [AdminController::class, 'hostListings'])->middleware('role:host');
         Route::get('host/competitions', [AdminController::class, 'hostCompetitions'])->middleware('role:host');
         Route::get('host/bookings', [BookingController::class, 'hostIndex'])->middleware('role:host');
+        Route::post('host/bookings/verify-qr', [BookingController::class, 'verifyQr'])->middleware('role:host');
         Route::get('host/stats', [BookingController::class, 'hostStats'])->middleware('role:host');
 
         Route::get('favorites', [EngagementController::class, 'favorites']);
