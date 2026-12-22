@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\MediaStorage;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,7 @@ class ListingCatalogTest extends TestCase
             ->assertJsonPath('data.0.id', $productId)
             ->assertJsonPath(
                 'data.0.image_urls.0',
-                config('filesystems.disks.public.url').'/listings/host-1/olive.jpg',
+                MediaStorage::listingUrl('listings/host-1/olive.jpg'),
             );
         $this->getJson('/api/v1/listings?type=product&status=draft')
             ->assertOk()
@@ -107,14 +108,14 @@ class ListingCatalogTest extends TestCase
     public function test_authenticated_listing_image_upload_stores_public_image_and_returns_path_and_url(): void
     {
         Storage::fake('public');
-        config(['app.url' => 'https://ana-refi-backend.ethiodeploy.app']);
+        config(['app.url' => 'https://ana-refi-backend.ethiodeploy.app', 'filesystems.media_disk' => 'public']);
         $user = new User(['id' => 'host-upload']);
         $user->id = 'host-upload';
 
         $response = $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/uploads/listing-images', ['file' => UploadedFile::fake()->createWithContent('home.webp', base64_decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA=='))])
             ->assertCreated()
-            ->assertJsonPath('data.url', fn ($url) => is_string($url) && str_starts_with($url, 'https://ana-refi-backend.ethiodeploy.app/storage/listings/host-upload/'))
+            ->assertJsonPath('data.url', fn ($url) => is_string($url) && str_starts_with($url, 'https://ana-refi-backend.ethiodeploy.app/api/v1/listing-images/host-upload/'))
             ->assertJsonPath('data.path', fn ($path) => is_string($path) && str_starts_with($path, 'listings/host-upload/'));
 
         $path = $response->json('data.path');

@@ -43,6 +43,8 @@ Route::prefix('v1')->group(function (): void {
     Route::get('community/posts/{post}/comments', [EngagementController::class, 'commentsPost']);
 
     Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('promotion-preferences', [\App\Http\Controllers\Api\PromotionPreferenceController::class, 'show']);
+        Route::put('promotion-preferences', [\App\Http\Controllers\Api\PromotionPreferenceController::class, 'update']);
         Route::get('profile', [ProfileController::class, 'show']);
         Route::patch('profile', [ProfileController::class, 'update']);
         Route::put('profile/contact', [ProfileController::class, 'contact']);

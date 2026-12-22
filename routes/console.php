@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use App\Services\MediaStorage;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('promotions:send')->hourly()->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

@@ -22,6 +22,7 @@ class AdminController extends Controller
             'amount_egp' => (int) config('services.paymob.feature_price_egp', 500),
             'currency' => 'EGP',
             'checkout_available' => app(\App\Services\PaymobService::class)->isConfigured(),
+            'packages' => config('promotions.packages'),
         ]]);
     }
 
@@ -153,12 +154,20 @@ class AdminController extends Controller
 
     public function createFeatureRequest(Request $request)
     {
-        $data = $request->validate(['listing_id' => ['required', 'uuid', 'exists:public_listings,id']]);
+        $data = $request->validate([
+            'listing_id' => ['required', 'uuid', 'exists:public_listings,id'],
+            'package_code' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(config('promotions.packages')))],
+            'send_day' => ['required_with:package_code', 'nullable', 'integer', 'between:1,7'],
+        ]);
         $listing = Listing::findOrFail($data['listing_id']);
         abort_unless($listing->host_id === $request->user()->id && $listing->type === 'product', 403);
+        if (isset($data['package_code'])) {
+            abort_unless($listing->status === 'active' && filled($listing->category), 422, 'An active product with a category is required.');
+        }
         $featureRequest = FeatureRequest::firstOrCreate(
-            ['listing_id' => $listing->id, 'host_id' => $request->user()->id, 'status' => 'pending'],
-            ['amount' => (int) config('services.paymob.feature_price_egp', 500), 'payment_method' => 'paymob', 'payment_status' => 'pending'],
+            ['listing_id' => $listing->id, 'host_id' => $request->user()->id, 'status' => 'pending',
+                'package_code' => $data['package_code'] ?? null, 'send_day' => isset($data['package_code']) ? $data['send_day'] : null],
+            ['amount' => (int) (isset($data['package_code']) ? config('promotions.packages.'.$data['package_code'].'.price') : config('services.paymob.feature_price_egp', 500)), 'payment_method' => 'paymob', 'payment_status' => 'pending'],
         );
         return response()->json(['data' => $featureRequest], $featureRequest->wasRecentlyCreated ? 201 : 200);
     }
@@ -196,6 +205,7 @@ class AdminController extends Controller
         abort_unless($featureRequest->host_id === $request->user()->id || $request->user()->hasRole('admin'), 403);
         $payment = \App\Models\Payment::where('feature_request_id', $featureRequest->id)->latest()->first();
         return response()->json(['data' => ['request_status' => $featureRequest->status, 'payment_status' => $featureRequest->payment_status,
+            'package_code' => $featureRequest->package_code, 'send_day' => $featureRequest->send_day,
             'attempt_status' => $payment?->status ?? 'unpaid', 'attempt_expires_at' => $payment?->expires_at,
             'amount_cents' => $featureRequest->amount * 100, 'currency' => 'EGP', 'requires_review' => $payment?->requires_review ?? false,
             'checkout_available' => app(\App\Services\PaymobService::class)->isConfigured()]]);
@@ -209,8 +219,16 @@ class AdminController extends Controller
             ->where('requires_review', false)
             ->exists();
         abort_if($data['status'] === 'approved' && ($featureRequest->payment_status !== 'paid' || !$verifiedPaymentExists), 422, 'A verified payment is required before approval.');
+        if ($data['status'] === 'approved' && $featureRequest->package_code && !$featureRequest->next_send_at) {
+            $package = config('promotions.packages.'.$featureRequest->package_code);
+            abort_unless($package && $featureRequest->send_day, 422, 'Invalid promotion package.');
+            $first = now(config('promotions.timezone'))->startOfDay();
+            $first->addDays(($featureRequest->send_day - $first->dayOfWeekIso + 7) % 7);
+            $data['next_send_at'] = $first->utc();
+            $data['ends_at'] = $first->copy()->setTimezone(config('promotions.timezone'))->addWeeks($package['weeks'])->utc();
+        }
         $featureRequest->update($data);
-        if ($data['status'] === 'approved') Listing::whereKey($featureRequest->listing_id)->update(['is_featured' => true]);
+        if ($data['status'] === 'approved' && !$featureRequest->package_code) Listing::whereKey($featureRequest->listing_id)->update(['is_featured' => true]);
         return response()->json(['data' => $featureRequest->refresh()]);
     }
 
